@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Interactive Shiba Inu AR</title>
+  <script src="https://aframe.io/releases/1.3.0/aframe.min.js"></script>
+  <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar.js"></script>
+  <script src="https://raw.githack.com/fcor/arjs-gestures/master/dist/gestures.js"></script>
+
+  <script>
+    AFRAME.registerComponent('shiba-controller', {
+      init: function() {
+        this.mixer = null;
+        this.actions = {};
+        this.activeActionIndex = 0;
+        this.activeAction = null;
+        this.model = null;
+
+        this.animationNames = [
+          'play_dead_skeletal.3',
+          'walking_skeletal.3',
+          'sitting_skeletal.3',
+          'shake_skeletal.3',
+          'rollover_skeletal.3',
+          'standing_skeletal.3'
+        ];
+
+        this.el.addEventListener('model-loaded', () => {
+          this.model = this.el.getObject3D('mesh');
+          if (!this.model) return;
+
+          this.mixer = new THREE.AnimationMixer(this.model);
+
+          this.model.animations.forEach(clip => {
+            this.actions[clip.name.toLowerCase()] = this.mixer.clipAction(clip);
+          });
+
+          // Play the first animation initially (standing)
+          this.playAnimationByIndex(5);
+        });
+
+        // Detect clicks/taps on model to cycle animations
+        this.el.sceneEl.addEventListener('click', (evt) => {
+          let mouse = new THREE.Vector2(
+            (evt.clientX / window.innerWidth) * 2 - 1,
+            -(evt.clientY / window.innerHeight) * 2 + 1
+          );
+          let camera = this.el.sceneEl.camera;
+          let raycaster = new THREE.Raycaster();
+          raycaster.setFromCamera(mouse, camera);
+
+          if (!this.model) return;
+
+          const intersects = raycaster.intersectObject(this.model, true);
+          if (intersects.length > 0) {
+            this.nextAnimation();
+          }
+        });
+      },
+
+      playAnimationByIndex: function(index) {
+        if(this.activeAction) {
+          this.activeAction.stop();
+        }
+        let animName = this.animationNames[index];
+        let action = this.actions[animName];
+        if(action) {
+          action.reset().play();
+          this.activeAction = action;
+          this.activeActionIndex = index;
+        }
+      },
+
+      nextAnimation: function() {
+        let nextIndex = (this.activeActionIndex + 1) % this.animationNames.length;
+        this.playAnimationByIndex(nextIndex);
+      },
+
+      tick: function(time, delta) {
+        if(this.mixer) {
+          this.mixer.update(delta / 1000);
+        }
+      }
+    });
+  </script>
+</head>
+
+<body style="margin:0; overflow:hidden;">
+  <a-scene
+    embedded
+    arjs="trackingMethod: best; sourceType: webcam; debugUIEnabled: false;"
+    renderer="logarithmicDepthBuffer: true;"
+    vr-mode-ui="enabled: false"
+    gesture-detector
+  >
+    <a-assets>
+      <a-asset-item id="shibaModel" src="./shiba_inu_texture_updated.glb"></a-asset-item>
+    </a-assets>
+
+    <a-marker preset="hiro" raycaster="objects: .clickable" emitevents="true" cursor="fuse: false; rayOrigin: mouse;">
+      <a-entity
+        gltf-model="#shibaModel"
+        scale="0.25 0.25 0.25"
+        position="0 0 0"
+        rotation="0 180 0"
+        gesture-handler="rotationFactor: 6; minScale: 0.05; maxScale: 8;"
+        shiba-controller
+        class="clickable"
+      ></a-entity>
+    </a-marker>
+
+    <a-entity camera></a-entity>
+  </a-scene>
+</body>
+</html>
